@@ -397,8 +397,10 @@ textarea:focus-visible{outline-offset:0}
 
   /* input */
   const review = $("review");
-  let showing = false;
+  const RESULT_SECONDS = 8;   // how long the result stays on screen before it clears
+  let showing = false, resetTimer = null;
   function resetResult(){
+    clearTimeout(resetTimer);
     showing = false;
     const v = $("verdict"); v.className = "verdict";
     v.innerHTML = '<span class="word" style="color:var(--mid)">No review yet</span>';
@@ -429,6 +431,8 @@ textarea:focus-visible{outline-offset:0}
       if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
       render(data, text);
       showing = true;
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(resetResult, RESULT_SECONDS * 1000);
       history.unshift({text, label:data.label, pos:data.positive, neg:data.negative});
       history = history.slice(0,25); save(); renderHistory();
       review.value = "";                          // ready for the next review
