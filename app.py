@@ -247,7 +247,10 @@ textarea:focus-visible{outline-offset:0}
 .chip:hover{border-color:var(--mid)}
 .chip.pos::before,.chip.neg::before,.chip.mix::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
 .chip.pos::before{background:var(--pos)} .chip.neg::before{background:var(--neg)} .chip.mix::before{background:var(--mid)}
-.go{width:100%;border:0;border-radius:14px;padding:14px 18px;font:600 16px var(--body);cursor:pointer;color:#fff;
+.actions{display:flex;gap:10px}
+.ghost{flex:none;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:14px;padding:14px 22px;font:600 16px var(--body);cursor:pointer}
+.ghost:hover{border-color:var(--mid)}
+.go{flex:1;border:0;border-radius:14px;padding:14px 18px;font:600 16px var(--body);cursor:pointer;color:#fff;
   background:linear-gradient(90deg,var(--neg),#7A5AC8 50%,var(--pos));transition:filter .15s,transform .05s}
 .go:hover{filter:brightness(1.06)} .go:active{transform:translateY(1px)} .go[disabled]{opacity:.55;cursor:wait}
 .hint{font-size:12.5px;color:var(--muted);margin:10px 2px 0}
@@ -326,7 +329,10 @@ textarea:focus-visible{outline-offset:0}
         <button class="chip neg" data-s="neg" type="button">Unhappy customer</button>
         <button class="chip mix" data-s="mix" type="button">Mixed feelings</button>
       </div>
-      <button class="go" id="go" type="button">Analyze sentiment</button>
+      <div class="actions">
+        <button class="go" id="go" type="button">Analyze sentiment</button>
+        <button class="ghost" id="reset" type="button">Reset</button>
+      </div>
       <p class="hint">Tip: press Ctrl + Enter to analyze.</p>
     </section>
 
@@ -397,11 +403,7 @@ textarea:focus-visible{outline-offset:0}
 
   /* input */
   const review = $("review");
-  const RESULT_SECONDS = 8;   // how long the result stays on screen before it clears
-  let showing = false, resetTimer = null;
   function resetResult(){
-    clearTimeout(resetTimer);
-    showing = false;
     const v = $("verdict"); v.className = "verdict";
     v.innerHTML = '<span class="word" style="color:var(--mid)">No review yet</span>';
     $("meter").classList.remove("live");
@@ -410,10 +412,14 @@ textarea:focus-visible{outline-offset:0}
     $("text").hidden = true; $("text").innerHTML = ""; $("words").innerHTML = "";
     $("empty").hidden = false;
   }
-  review.addEventListener("input", e => {
-    $("count").textContent = review.value.length + " / 3000";
-    if (e.isTrusted && showing) resetResult();  // user began a new review
-  });
+  review.addEventListener("input", () => { $("count").textContent = review.value.length + " / 3000"; });
+  $("reset").onclick = () => {
+    review.value = "";
+    review.dispatchEvent(new Event("input"));
+    clearError();
+    resetResult();
+    review.focus();
+  };
   document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
     review.value = SAMPLES[b.dataset.s]; review.dispatchEvent(new Event("input")); run();
   });
@@ -430,13 +436,8 @@ textarea:focus-visible{outline-offset:0}
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
       render(data, text);
-      showing = true;
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(resetResult, RESULT_SECONDS * 1000);
       history.unshift({text, label:data.label, pos:data.positive, neg:data.negative});
       history = history.slice(0,25); save(); renderHistory();
-      review.value = "";                          // ready for the next review
-      review.dispatchEvent(new Event("input"));   // updates the 0 / 3000 counter
     } catch (err) { showError(err.message); }
     finally { btn.disabled = false; btn.textContent = "Analyze sentiment"; }
   }
