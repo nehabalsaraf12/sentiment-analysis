@@ -397,7 +397,21 @@ textarea:focus-visible{outline-offset:0}
 
   /* input */
   const review = $("review");
-  review.addEventListener("input", () => { $("count").textContent = review.value.length + " / 3000"; });
+  let showing = false;
+  function resetResult(){
+    showing = false;
+    const v = $("verdict"); v.className = "verdict";
+    v.innerHTML = '<span class="word" style="color:var(--mid)">No review yet</span>';
+    $("meter").classList.remove("live");
+    $("marker").style.left = "50%";
+    $("pn").textContent = "–"; $("pp").textContent = "–";
+    $("text").hidden = true; $("text").innerHTML = ""; $("words").innerHTML = "";
+    $("empty").hidden = false;
+  }
+  review.addEventListener("input", e => {
+    $("count").textContent = review.value.length + " / 3000";
+    if (e.isTrusted && showing) resetResult();  // user began a new review
+  });
   document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
     review.value = SAMPLES[b.dataset.s]; review.dispatchEvent(new Event("input")); run();
   });
@@ -414,8 +428,11 @@ textarea:focus-visible{outline-offset:0}
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
       render(data, text);
+      showing = true;
       history.unshift({text, label:data.label, pos:data.positive, neg:data.negative});
       history = history.slice(0,25); save(); renderHistory();
+      review.value = "";                          // ready for the next review
+      review.dispatchEvent(new Event("input"));   // updates the 0 / 3000 counter
     } catch (err) { showError(err.message); }
     finally { btn.disabled = false; btn.textContent = "Analyze sentiment"; }
   }
